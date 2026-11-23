@@ -1,11 +1,8 @@
 use crate::consts::*;
-use crate::{baro, device::I2cPeripheral, imu, led, log_and_panic, rc, usb};
+use crate::{device::I2cPeripheral, imu, led, log_and_panic, rc, usb};
 
 #[cfg(feature = "telemetry")]
 use crate::blackbox;
-use bmp388_embedded::{
-    Address, IirFilter, OutputDataRate, Oversampling, PowerMode, SensorConfig, r#async::Bmp388Async,
-};
 use embassy_dshot::{DshotPioTrait, DshotSpeed, rp::DshotPio};
 use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
 use embassy_executor::{Executor, Spawner};
@@ -19,7 +16,7 @@ use embassy_rp::{
     uart::{self, DataBits, Parity, StopBits, UartRx},
 };
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
-use embassy_time::{Delay, Timer};
+use embassy_time::Delay;
 use icm20948_async::{
     AccDlp, AccRange, AccUnit, BusI2c, GyrDlp, GyrRange, GyrUnit, Icm20948, IcmBuilder,
 };
@@ -29,7 +26,6 @@ pub type I2cHw = i2c::I2c<'static, I2cPeripheral, i2c::Async>;
 pub type SharedI2cBus = Mutex<CriticalSectionRawMutex, I2cHw>;
 pub type SharedI2cDevice = I2cDevice<'static, CriticalSectionRawMutex, I2cHw>;
 pub type ImuReader = Icm20948<BusI2c<SharedI2cDevice>, icm20948_async::MagEnabled>;
-pub type BaroReader = Bmp388Async<SharedI2cDevice, Delay>;
 pub type UartReader = UartRx<'static, uart::Async>;
 pub type NeoWs = PioWs2812<'static, PIO1, 0, 1, Grb>;
 
@@ -86,7 +82,6 @@ pub async fn connect(spawner: Spawner) -> impl DshotPioTrait<4> {
     static I2C_BUS: StaticCell<SharedI2cBus> = StaticCell::new();
 
     let i2c_bus = I2C_BUS.init(Mutex::new(raw_i2c));
-    let bmp_i2c = I2cDevice::new(i2c_bus);
     let icm_i2c = I2cDevice::new(i2c_bus);
 
     let imu_result = IcmBuilder::new_i2c(icm_i2c, Delay)
@@ -103,29 +98,6 @@ pub async fn connect(spawner: Spawner) -> impl DshotPioTrait<4> {
     let Ok(imu) = imu_result else {
         log_and_panic!("Failed to initialize IMU")
     };
-
-    let baro_result = Bmp388Async::new(bmp_i2c, Delay, Address::Secondary).await;
-
-    let Ok(mut baro) = baro_result else {
-        log_and_panic!("Failed to initialize Barometer")
-    };
-
-    baro.set_sensor_config(SensorConfig {
-        pressure_oversampling: Oversampling::X8,
-        temperature_oversampling: Oversampling::X1,
-        iir_filter: IirFilter::Coeff15,
-        output_data_rate: OutputDataRate::Hz50,
-    })
-    .await
-    .ok();
-
-    Timer::after_millis(10).await;
-
-    baro.set_power_control(true, true, PowerMode::Normal)
-        .await
-        .unwrap();
-
-    Timer::after_millis(10).await;
 
     static CORE_EXECUTOR: StaticCell<Executor> = StaticCell::new();
     static CORE_STACK: StaticCell<Stack<16384>> = StaticCell::new();
@@ -147,7 +119,6 @@ pub async fn connect(spawner: Spawner) -> impl DshotPioTrait<4> {
     embassy_rp::multicore::spawn_core1(device.core1, CORE_STACK.init(Stack::new()), move || {
         let executor = CORE_EXECUTOR.init(Executor::new());
         executor.run(|spawner| {
-            spawner.spawn(baro::baro_task(baro).unwrap());
             spawner.spawn(imu::imu_task(imu).unwrap());
         })
     });

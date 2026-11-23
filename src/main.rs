@@ -4,11 +4,8 @@
 #[macro_use]
 mod telemetry;
 
-mod alt_estimator;
-mod alt_hold;
 mod arming;
 mod attitude;
-mod baro;
 mod cmd;
 mod consts;
 mod device;
@@ -26,10 +23,8 @@ mod usb;
 mod blackbox;
 
 #[cfg(feature = "telemetry")]
-use blackbox::BlackBoxSwitch;
+use blackbox::{FlushSwitch, RecordSwitch};
 
-use alt_estimator::AltitudeEstimator;
-use alt_hold::AltHold;
 use arming::Arming;
 use attitude::Attitude;
 use consts::*;
@@ -49,24 +44,23 @@ async fn main(spawner: Spawner) {
     let mut loop_ticker = Ticker::every(Duration::from_hz(TICK_HZ));
     let mut motor = motor::MotorInput::new(CYCLE_TIME);
     let mut arming = Switch::<Arming>::new();
-    let mut alt_hold = Switch::<AltHold>::new();
     let mut rc_reader = rc::RC_DATA.receiver().unwrap();
     let mut imu_reader = imu::IMU_DATA.receiver().unwrap();
-    let mut alt_reader = baro::ALT_DATA.receiver().unwrap();
     let mut att_transformer = Attitude::new();
-    let mut alt_estimator = AltitudeEstimator::new();
 
     #[cfg(feature = "telemetry")]
-    let mut bbox = Switch::<BlackBoxSwitch>::new();
+    let (mut record, mut flush) = (Switch::<RecordSwitch>::new(), Switch::<FlushSwitch>::new());
 
     const ZERO_RC: RcData = RcData::from_channels([0; 16]);
 
     let mut last_imu: Option<Instant> = None;
-    let mut last_baro: Option<Instant> = None;
+    let mut last_loop = Instant::now();
     let mut led: Option<SysState> = None;
 
     loop {
         let now = Instant::now();
+        let loop_dt = (now.duration_since(last_loop).as_micros() as f32 / 1_000_000.0).min(0.01);
+        last_loop = now;
         let rc = rc_reader.try_get();
 
         let imu = match imu_reader.try_changed() {
@@ -82,28 +76,12 @@ async fn main(spawner: Spawner) {
             rl_log!(TICK_HZ, "IMU stale, failsafe disarm");
         }
 
-        let baro_alt = match alt_reader.try_changed() {
-            Some(fresh) => {
-                last_baro = Some(now);
-                Some(fresh)
-            }
-            None => alt_reader.try_get(),
-        };
-        let baro_ok =
-            last_baro.is_none_or(|t| now.duration_since(t) <= Duration::from_millis(BARO_STALE_MS));
-        if !baro_ok {
-            rl_log!(TICK_HZ, "Baro stale, alt-hold off");
-        }
-
         let rc_ref = rc.as_ref().unwrap_or(&ZERO_RC);
         arming.update(rc_ref, rc.is_some() && imu_ok);
-        alt_hold.update(rc_ref, arming.state() == SwitchState::Active && baro_ok);
 
         if imu.is_some() {
             let want = if rc.is_none() {
                 SysState::Fail
-            } else if alt_hold.state() == SwitchState::Active {
-                SysState::AltHold
             } else if arming.state() == SwitchState::Active {
                 SysState::Armed
             } else {
@@ -116,17 +94,19 @@ async fn main(spawner: Spawner) {
         }
 
         #[cfg(feature = "telemetry")]
-        bbox.update(rc_ref, ());
+        record.update(rc_ref, ());
 
-        let throttle = if let (Some(imu), Some(rc), Some(baro_alt)) = (imu, rc, baro_alt) {
+        #[cfg(feature = "telemetry")]
+        flush.update(rc_ref, ());
+
+        let throttle = if let (Some(imu), Some(rc)) = (imu, rc) {
             att_transformer
-                .update(&imu.gyro, &imu.acc, &imu.mag, imu.dt)
+                .update(&imu.gyro, &imu.acc, &imu.mag, loop_dt)
                 .map(|quat| {
-                    let alt = alt_estimator.update(&quat, &imu, baro_alt, imu.dt);
                     let att: [f32; 3] = quat.euler_angles().into();
-                    tele!(Mode::Attitude, att[0], att[1], att[2], alt);
+                    tele!(Mode::Attitude, att[0], att[1], att[2]);
 
-                    motor.update(&rc, &imu, &att, alt, arming.state() == SwitchState::Active)
+                    motor.update(&rc, &imu, &att, arming.state() == SwitchState::Active)
                 })
         } else {
             None

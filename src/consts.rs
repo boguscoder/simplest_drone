@@ -3,7 +3,6 @@ use nalgebra::Vector3;
 // --- System & Hardware ---
 pub const TICK_HZ: u64 = 2000;
 pub const CYCLE_TIME: f32 = 1.0 / TICK_HZ as f32;
-pub const BARO_HZ: u64 = 50;
 pub const SBUS_BAUD: u32 = 100_000;
 pub const I2C_FREQ: u32 = 1_000_000;
 pub const IMU_I2C_ADDR: u8 = 0x69;
@@ -35,7 +34,6 @@ pub const RC_MAX: u16 = 1807;
 pub const ARM_HOLD_TICKS: u64 = 1000;
 pub const DISARM_HOLD_TICKS: u64 = 100;
 pub const IMU_STALE_MS: u64 = 50;
-pub const BARO_STALE_MS: u64 = 200;
 pub const SWITCH_FOLLOWERS: usize = 2;
 
 // --- Tuning ---
@@ -68,11 +66,8 @@ pub const PID_LIMIT_MAX: f32 = 0.4;
 
 pub const ALT_KP_MIN: f32 = 0.0;
 pub const ALT_KP_MAX: f32 = 0.5;
-pub const ALT_KI_FIXED: f32 = 0.02;
 pub const ALT_KD_MIN: f32 = 0.0;
 pub const ALT_KD_MAX: f32 = 0.05;
-pub const ALT_D_FILTER_CUTOFF_HZ: f32 = 10.0;
-pub const ALT_HOLD_THROTTLE_MIN: f32 = 0.15;
 
 // --- IMU ---
 pub const CALIBRATION_TICKS: usize = (IMU_HZ * 2) as usize;

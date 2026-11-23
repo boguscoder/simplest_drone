@@ -1,10 +1,10 @@
 use crate::{
-    arming::Arming,
     consts::{
         BBOX_BUFFER_SIZE, BBOX_TELE_DIVISOR, FLASH_TELE_SIZE, FLASH_TOTAL_SIZE, TELE_FRAME_SIZE,
     },
     device::FlashDmaChannel,
     device::Irqs,
+    led::{LED_STATE, SysState},
     rc::RcData,
     switch::{SwitchWatch, SwitchingPolicy},
     telemetry::{BBOX_CHANNEL, TELE_MODE, USB_CHANNEL},
@@ -21,19 +21,17 @@ use embedded_storage_async::nor_flash::NorFlash;
 use portable_atomic::Ordering;
 
 static FLUSH_STATE: SwitchWatch = SwitchWatch::new();
+static RECORD_STATE: SwitchWatch = SwitchWatch::new();
 pub static DUMP_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
-pub struct BlackBoxSwitch;
+pub struct FlushSwitch;
 
-impl SwitchingPolicy for BlackBoxSwitch {
+impl SwitchingPolicy for FlushSwitch {
     type SafetyContext = ();
 
     const NAME: &'static str = "BBOX_FLUSH";
 
     const STATE: &'static SwitchWatch = &FLUSH_STATE;
-
-    const ON_TICKS: u64 = 1000;
-    const OFF_TICKS: u64 = 10;
 
     #[inline(always)]
     fn want_on(rc: &RcData) -> bool {
@@ -42,7 +40,32 @@ impl SwitchingPolicy for BlackBoxSwitch {
 
     #[inline(always)]
     fn want_off(rc: &RcData) -> bool {
-        !BlackBoxSwitch::want_on(rc)
+        !FlushSwitch::want_on(rc)
+    }
+
+    #[inline(always)]
+    fn force_off(_rc: &RcData, _noop: ()) -> bool {
+        false
+    }
+}
+
+pub struct RecordSwitch;
+
+impl SwitchingPolicy for RecordSwitch {
+    type SafetyContext = ();
+
+    const NAME: &'static str = "BBOX_RECORD";
+
+    const STATE: &'static SwitchWatch = &RECORD_STATE;
+
+    #[inline(always)]
+    fn want_on(rc: &RcData) -> bool {
+        rc.bbox_record() > 0.5
+    }
+
+    #[inline(always)]
+    fn want_off(rc: &RcData) -> bool {
+        !RecordSwitch::want_on(rc)
     }
 
     #[inline(always)]
@@ -221,11 +244,11 @@ impl<'d> FlashLogger<'d> {
 #[embassy_executor::task]
 pub async fn flash_logger_task(mut logger: FlashLogger<'static>) {
     let receiver = BBOX_CHANNEL.receiver();
-    let mut arm = Arming::subscriber();
-    let mut flush = BlackBoxSwitch::subscriber();
+    let mut record = RecordSwitch::subscriber();
+    let mut flush = FlushSwitch::subscriber();
 
     loop {
-        match select3(arm.wait_on(), DUMP_SIGNAL.wait(), flush.wait_on()).await {
+        match select3(record.wait_on(), DUMP_SIGNAL.wait(), flush.wait_on()).await {
             Either3::First(()) => {
                 DUMP_SIGNAL.try_take();
 
@@ -248,7 +271,7 @@ pub async fn flash_logger_task(mut logger: FlashLogger<'static>) {
 
                 let mut frame_count = 0;
 
-                while arm.is_on() {
+                while record.is_on() {
                     let frame = receiver.receive().await;
                     if frame_count % BBOX_TELE_DIVISOR == 0 && !logger.cache_frame(&frame) {
                         log::info!("Stopped IMU dump, disarmed or out of memory");
@@ -260,14 +283,14 @@ pub async fn flash_logger_task(mut logger: FlashLogger<'static>) {
                 TELE_MODE.store(Mode::None as u8, Ordering::Release);
             }
             Either3::Second(()) => {
+                LED_STATE.sender().send(SysState::Flashing);
                 logger.dump_to_channel().await;
+                LED_STATE.sender().send(SysState::Ready);
             }
             Either3::Third(()) => {
-                if arm.is_on() {
-                    log::warn!("BBOX flush refused while armed");
-                } else {
-                    logger.commit_to_flash().await;
-                }
+                LED_STATE.sender().send(SysState::Flashing);
+                logger.commit_to_flash().await;
+                LED_STATE.sender().send(SysState::Ready);
             }
         }
     }

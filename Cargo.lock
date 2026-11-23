@@ -128,16 +128,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bmp388-embedded"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90a578a4fc29e174901cd2fa7b2d9aafdeac68ef63618c379b5f0c7fa61df510"
-dependencies = [
- "embedded-hal 1.0.0",
- "embedded-hal-async",
-]
-
-[[package]]
 name = "bytemuck"
 version = "1.16.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1476,7 +1466,6 @@ name = "simplest_drone"
 version = "0.1.0"
 dependencies = [
  "ahrs",
- "bmp388-embedded",
  "cortex-m-rt",
  "drone_consts",
  "embassy-dshot",

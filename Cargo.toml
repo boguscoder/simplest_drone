@@ -9,8 +9,6 @@ telemetry = ["dep:embassy-usb-logger"]
 [dependencies]
 ahrs = { version = "0.7.0", default-features = false, features = ["field_access"] }
 
-bmp388-embedded = { version = "0.1", features = ["async"] }
-
 cortex-m-rt = "0.7.0"
 
 drone_consts = { path = "../drone_consts" }

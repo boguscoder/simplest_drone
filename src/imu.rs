@@ -5,7 +5,7 @@ use crate::{
 };
 use drone_consts::telemetry::*;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, watch::Watch};
-use embassy_time::{Duration, Instant, Ticker, Timer};
+use embassy_time::{Duration, Ticker, Timer};
 use nalgebra::Vector3;
 use signal_filters::{Pt2Filterf32, SignalFilter};
 
@@ -14,7 +14,6 @@ pub struct ImuData {
     pub gyro: Vector3<f32>,
     pub acc: Vector3<f32>,
     pub mag: Vector3<f32>,
-    pub dt: f32,
 }
 
 pub static IMU_DATA: Watch<CriticalSectionRawMutex, ImuData, 1> = Watch::new();
@@ -37,7 +36,6 @@ pub async fn imu_task(mut imu: setup::ImuReader) -> ! {
     gyro_fz.set_cutoff_frequency(RATE_FILTER_CUTOFF_HZ, IMU_CYCLE_TIME);
 
     let imu_sender = IMU_DATA.sender();
-    let mut last_time = Instant::now();
 
     loop {
         let Ok(imudata) = imu.read_6dof().await else {
@@ -45,11 +43,6 @@ pub async fn imu_task(mut imu: setup::ImuReader) -> ! {
             loop_ticker.next().await;
             continue;
         };
-
-        let now = Instant::now();
-        let elapsed = now.duration_since(last_time);
-        last_time = now;
-        let dt = elapsed.as_micros() as f32 / 1_000_000.0;
 
         let gyr = Vector3::new(imudata.gyr[0], -imudata.gyr[1], imudata.gyr[2]);
         let acc = Vector3::new(imudata.acc[0], -imudata.acc[1], -imudata.acc[2]);
@@ -97,7 +90,6 @@ pub async fn imu_task(mut imu: setup::ImuReader) -> ! {
                 gyro: filtered_gyr,
                 acc: corrected_acc,
                 mag,
-                dt,
             });
             total_ticks += 1;
         }

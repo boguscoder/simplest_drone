@@ -1,10 +1,8 @@
-use crate::alt_hold::AltHold;
 use crate::consts::*;
 use crate::{
     imu::ImuData,
     pid::{Limits, Pid},
     rc::RcData,
-    switch::{Subscriber, SwitchingPolicy},
 };
 use drone_consts::telemetry::*;
 
@@ -61,10 +59,6 @@ pub struct MotorInput {
     pid_roll: Pid,
     pid_pitch: Pid,
     pid_yaw: Pid,
-    pid_alt: Pid,
-    target_alt: f32,
-    hover_throttle: f32,
-    alt_hold: Subscriber,
 }
 
 impl MotorInput {
@@ -99,17 +93,6 @@ impl MotorInput {
                 pid_limits,
                 None,
             ),
-            pid_alt: Pid::new(
-                ALT_KP_MIN,
-                ALT_KI_FIXED,
-                ALT_KD_MIN,
-                cycle_time,
-                pid_limits,
-                Some(ALT_D_FILTER_CUTOFF_HZ),
-            ),
-            target_alt: 0.0,
-            hover_throttle: 0.0,
-            alt_hold: AltHold::subscriber(),
         }
     }
 
@@ -118,43 +101,17 @@ impl MotorInput {
         rc_data: &RcData,
         imu: &ImuData,
         att: &[f32; 3],
-        alt: f32,
         is_armed: bool,
     ) -> [u16; 4] {
-        self.pid_alt.kp = rc_data.kp_gain();
-        self.pid_alt.kd = rc_data.kd_gain();
-
         let allow_i_term = rc_data.throttle() > I_TERM_THROTTLE_LIMIT;
 
         if !allow_i_term || !is_armed {
             self.pid_roll.i = 0.0;
             self.pid_pitch.i = 0.0;
             self.pid_yaw.i = 0.0;
-            self.pid_alt.i = 0.0;
         }
 
-        if !self.alt_hold.is_on() {
-            self.pid_alt.i = 0.0;
-        }
-
-        if self.alt_hold.turned_on() {
-            self.target_alt = alt;
-            self.hover_throttle = rc_data.throttle() * THROTTLE_STICK_MAX;
-            self.pid_alt.i = 0.0;
-            log::info!(
-                "AltHold locked: {:.2}m | Hover throttle: {:.2}",
-                self.target_alt,
-                self.hover_throttle
-            );
-        }
-
-        let mut pid_alt = 0.0;
-        let throttle = if self.alt_hold.is_on() {
-            pid_alt = self.pid_alt.update(self.target_alt, alt);
-            (self.hover_throttle + pid_alt).clamp(0.0, MAX_POWER)
-        } else {
-            rc_data.throttle() * THROTTLE_STICK_MAX
-        };
+        let throttle = rc_data.throttle() * THROTTLE_STICK_MAX;
 
         let target_angle_roll = -rc_data.roll() * MAX_LEAN_ANGLE;
         let angle_error_roll = target_angle_roll - att[0];
@@ -173,11 +130,9 @@ impl MotorInput {
             pid_roll,
             pid_pitch,
             pid_yaw,
-            pid_alt,
             self.pid_roll.i,
             self.pid_pitch.i,
             self.pid_yaw.i,
-            self.pid_alt.i,
         );
 
         inputs_to_throttle(throttle, pid_roll, pid_pitch, pid_yaw, is_armed)

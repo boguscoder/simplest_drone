@@ -44,37 +44,59 @@ impl Pid {
             error: 0.0,
             measured_rate: 0.0,
             cycle_time,
-            limit_i: 0.5,
+            limit_i: 0.1,
             limit_pid,
             d_lp,
         }
     }
 
     pub fn update(&mut self, desired_rate: f32, measured_rate: f32) -> f32 {
-        let error_rate = desired_rate - measured_rate;
+        self.update_inner(desired_rate, measured_rate, None)
+    }
+
+    fn update_inner(
+        &mut self,
+        desired: f32,
+        measured: f32,
+        d_override: Option<f32>,
+    ) -> f32 {
+        let error_rate = desired - measured;
         // P term
         let p = error_rate * self.kp;
         // I term
         let mut i = self.i + (error_rate * self.ki * self.cycle_time);
         i = i.clamp(-self.limit_i, self.limit_i);
         // D term
-        let mut d = -self.kd * (measured_rate - self.measured_rate) / self.cycle_time;
+        let mut d = match d_override {
+            Some(rate) => -self.kd * rate,
+            None => -self.kd * (measured - self.measured_rate) / self.cycle_time,
+        };
 
         if let Some(filter) = &mut self.d_lp {
             d = filter.update(d);
         }
 
-        // state store
-        self.measured_rate = measured_rate;
-        self.error = error_rate;
-        self.i = i;
-
         let pid = p + i + d;
 
-        if let Some(limits) = self.limit_pid {
+        let output = if let Some(limits) = self.limit_pid {
             pid.clamp(limits.min, limits.max)
         } else {
             pid
+        };
+
+        self.measured_rate = measured;
+        self.error = error_rate;
+
+        if let Some(limits) = self.limit_pid {
+            let saturated_low = output <= limits.min && i < 0.0;
+            let saturated_high = output >= limits.max && i > 0.0;
+            if !saturated_low && !saturated_high {
+                self.i = i;
+            }
+        } else {
+            self.i = i;
         }
+
+        output
     }
 }

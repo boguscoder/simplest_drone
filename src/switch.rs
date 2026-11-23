@@ -114,7 +114,6 @@ impl<P: SwitchingPolicy> Switch<P> {
 pub struct Subscriber {
     rx: Receiver<'static, CriticalSectionRawMutex, SwitchState, SWITCH_FOLLOWERS>,
     last: SwitchState,
-    announced: bool,
 }
 
 impl Subscriber {
@@ -122,11 +121,7 @@ impl Subscriber {
         let current = watch.try_get().unwrap_or(SwitchState::Inactive);
         watch
             .receiver()
-            .map(|rx| Self {
-                rx,
-                last: current,
-                announced: false,
-            })
+            .map(|rx| Self { rx, last: current })
             .expect("switch subscriber slots exhausted")
     }
 
@@ -141,20 +136,12 @@ impl Subscriber {
         self.last == SwitchState::Active
     }
 
-    pub fn turned_on(&mut self) -> bool {
-        self.drain();
-        let edge = self.last == SwitchState::Active && !self.announced;
-        self.announced = self.last == SwitchState::Active;
-        edge
-    }
-
     #[cfg(feature = "telemetry")]
     pub async fn wait_on(&mut self) {
         loop {
             let state = self.rx.changed().await;
             self.last = state;
             if state == SwitchState::Active {
-                self.announced = true;
                 return;
             }
         }
