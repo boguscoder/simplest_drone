@@ -10,6 +10,7 @@ pub enum SysState {
     Calibration,
     Ready,
     Armed,
+    #[cfg(feature = "telemetry")]
     Flashing,
     Fail,
 }
@@ -24,15 +25,17 @@ pub async fn led_task(mut ws: NeoWs) -> ! {
     loop {
         on = !on;
         let base = match sys_rx.try_get().unwrap_or(SysState::Placement) {
-            SysState::Placement => RGB8::new(0, 0, 255), // blue
+            SysState::Placement => RGB8::new(0, 0, 255),     // blue
             SysState::Calibration => RGB8::new(255, 140, 0), // orange
-            SysState::Ready => RGB8::new(40, 40, 40), // dim white
-            SysState::Armed => RGB8::new(0, 255, 0), // green
+            SysState::Ready => RGB8::new(40, 40, 40),        // dim white
+            SysState::Armed => RGB8::new(0, 255, 0),         // green
+            #[cfg(feature = "telemetry")]
             SysState::Flashing => RGB8::new(255, 0, 255), // magenta
-            SysState::Fail => RGB8::new(255, 0, 0), // red
+            SysState::Fail => RGB8::new(255, 0, 0),          // red
         };
 
-        ws.write(&[if on { base } else { RGB8::new(0, 0, 0) }]).await;
+        ws.write(&[if on { base } else { RGB8::new(0, 0, 0) }])
+            .await;
         Timer::after_millis(250).await;
     }
 }

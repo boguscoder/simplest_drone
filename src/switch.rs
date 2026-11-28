@@ -1,8 +1,8 @@
 use crate::{consts::SWITCH_FOLLOWERS, rc::RcData};
-use embassy_sync::{
-    blocking_mutex::raw::CriticalSectionRawMutex,
-    watch::{Receiver, Watch},
-};
+use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, watch::Watch};
+
+#[cfg(feature = "telemetry")]
+use embassy_sync::watch::Receiver;
 
 pub trait SwitchingPolicy {
     type SafetyContext;
@@ -18,6 +18,7 @@ pub trait SwitchingPolicy {
 
     const STATE: &'static SwitchWatch;
 
+    #[cfg(feature = "telemetry")]
     fn subscriber() -> Subscriber
     where
         Self: Sized,
@@ -111,11 +112,13 @@ impl<P: SwitchingPolicy> Switch<P> {
     }
 }
 
+#[cfg(feature = "telemetry")]
 pub struct Subscriber {
     rx: Receiver<'static, CriticalSectionRawMutex, SwitchState, SWITCH_FOLLOWERS>,
     last: SwitchState,
 }
 
+#[cfg(feature = "telemetry")]
 impl Subscriber {
     pub fn new(watch: &'static SwitchWatch) -> Self {
         let current = watch.try_get().unwrap_or(SwitchState::Inactive);

@@ -6,7 +6,6 @@ mod telemetry;
 
 mod arming;
 mod attitude;
-mod cmd;
 mod consts;
 mod device;
 mod imu;
@@ -18,6 +17,9 @@ mod rc;
 mod setup;
 mod switch;
 mod usb;
+
+#[cfg(feature = "telemetry")]
+mod cmd;
 
 #[cfg(feature = "telemetry")]
 mod blackbox;
