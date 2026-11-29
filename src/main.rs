@@ -1,5 +1,6 @@
 #![no_std]
 #![no_main]
+#![feature(associated_type_defaults)]
 
 #[macro_use]
 mod telemetry;

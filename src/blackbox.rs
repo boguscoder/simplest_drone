@@ -27,7 +27,7 @@ pub static DUMP_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 pub struct FlushSwitch;
 
 impl SwitchingPolicy for FlushSwitch {
-    type SafetyContext = ();
+    type UpdateContext = RcData;
 
     const NAME: &'static str = "BBOX_FLUSH";
 
@@ -52,7 +52,7 @@ impl SwitchingPolicy for FlushSwitch {
 pub struct RecordSwitch;
 
 impl SwitchingPolicy for RecordSwitch {
-    type SafetyContext = ();
+    type UpdateContext = RcData;
 
     const NAME: &'static str = "BBOX_RECORD";
 

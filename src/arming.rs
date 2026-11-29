@@ -9,7 +9,8 @@ static ARMING_STATE: SwitchWatch = SwitchWatch::new();
 pub struct Arming;
 
 impl SwitchingPolicy for Arming {
-    type SafetyContext = bool; // rc_valid
+    type UpdateContext = RcData;
+    type SafetyContext = bool;
 
     const NAME: &'static str = "ARMING";
     const ON_TICKS: u64 = ARM_HOLD_TICKS;
@@ -29,6 +30,6 @@ impl SwitchingPolicy for Arming {
 
     #[inline(always)]
     fn force_off(_: &RcData, rc_valid: bool) -> bool {
-        !rc_valid // Safety trip: lost RC signal
+        !rc_valid // Safety trip: lost RC signal or IMU
     }
 }

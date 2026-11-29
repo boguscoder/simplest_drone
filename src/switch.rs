@@ -1,15 +1,16 @@
-use crate::{consts::SWITCH_FOLLOWERS, rc::RcData};
+use crate::consts::SWITCH_FOLLOWERS;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, watch::Watch};
 
 #[cfg(feature = "telemetry")]
 use embassy_sync::watch::Receiver;
 
 pub trait SwitchingPolicy {
-    type SafetyContext;
+    type UpdateContext;
+    type SafetyContext = ();
 
-    fn want_on(rc: &RcData) -> bool;
-    fn want_off(rc: &RcData) -> bool;
-    fn force_off(rc: &RcData, ctx: Self::SafetyContext) -> bool;
+    fn want_on(rc: &Self::UpdateContext) -> bool;
+    fn want_off(rc: &Self::UpdateContext) -> bool;
+    fn force_off(rc: &Self::UpdateContext, ctx: Self::SafetyContext) -> bool;
 
     const ON_TICKS: u64 = 10;
     const OFF_TICKS: u64 = 10;
@@ -52,7 +53,7 @@ impl<P: SwitchingPolicy> Switch<P> {
         }
     }
 
-    pub fn update(&mut self, rc: &RcData, ctx: P::SafetyContext) -> SwitchState {
+    pub fn update(&mut self, rc: &P::UpdateContext, ctx: P::SafetyContext) -> SwitchState {
         if P::force_off(rc, ctx) {
             self.ticks = 0;
             if self.state == SwitchState::Active {
