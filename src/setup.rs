@@ -1,5 +1,10 @@
 use crate::consts::*;
-use crate::{device::I2cPeripheral, imu, led, log_and_panic, rc, usb};
+use crate::{
+    device::I2cPeripheral,
+    imu,
+    led::{LED_STATE, SysState, led_task},
+    rc, usb,
+};
 
 #[cfg(feature = "telemetry")]
 use crate::blackbox;
@@ -95,10 +100,6 @@ pub async fn connect(spawner: Spawner) -> impl DshotPioTrait<4> {
         .initialize_9dof()
         .await;
 
-    let Ok(imu) = imu_result else {
-        log_and_panic!("Failed to initialize IMU")
-    };
-
     static CORE_EXECUTOR: StaticCell<Executor> = StaticCell::new();
     static CORE_STACK: StaticCell<Stack<16384>> = StaticCell::new();
     static NEO_COMMON: StaticCell<Common<'static, PIO1>> = StaticCell::new();
@@ -116,14 +117,26 @@ pub async fn connect(spawner: Spawner) -> impl DshotPioTrait<4> {
         &*program,
     );
 
-    embassy_rp::multicore::spawn_core1(device.core1, CORE_STACK.init(Stack::new()), move || {
-        let executor = CORE_EXECUTOR.init(Executor::new());
-        executor.run(|spawner| {
-            spawner.spawn(imu::imu_task(imu).unwrap());
-        })
-    });
+    match imu_result {
+        Ok(imu) => {
+            embassy_rp::multicore::spawn_core1(
+                device.core1,
+                CORE_STACK.init(Stack::new()),
+                move || {
+                    let executor = CORE_EXECUTOR.init(Executor::new());
+                    executor.run(|spawner| {
+                        spawner.spawn(imu::imu_task(imu).unwrap());
+                    })
+                },
+            );
+        }
+        Err(e) => {
+            log::error!("Failed to initialize IMU: {:?}", e);
+            LED_STATE.sender().send(SysState::Fail);
+        }
+    }
 
-    spawner.spawn(led::led_task(ws).unwrap());
+    spawner.spawn(led_task(ws).unwrap());
 
     // Motors via DSHOT setup //
     log::info!("// Motors via DSHOT setup //");

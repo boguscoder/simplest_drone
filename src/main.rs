@@ -11,7 +11,6 @@ mod consts;
 mod device;
 mod imu;
 mod led;
-mod logs;
 mod motor;
 mod pid;
 mod rc;
@@ -75,9 +74,6 @@ async fn main(spawner: Spawner) {
         };
         let imu_ok =
             last_imu.is_none_or(|t| now.duration_since(t) <= Duration::from_millis(IMU_STALE_MS));
-        if !imu_ok {
-            rl_log!(TICK_HZ, "IMU stale, failsafe disarm");
-        }
 
         let rc_ref = rc.as_ref().unwrap_or(&ZERO_RC);
         arming.update(rc_ref, rc.is_some() && imu_ok);
