@@ -29,8 +29,8 @@ pub mod tele_consts {
 pub use tele_consts::*;
 
 // --- RC & Input ---
-pub const RC_MIN: u16 = 240;
-pub const RC_MAX: u16 = 1807;
+pub const RC_MIN: u16 = 174;
+pub const RC_MAX: u16 = 1811;
 pub const ARM_HOLD_TICKS: u64 = 1000;
 pub const DISARM_HOLD_TICKS: u64 = 100;
 pub const IMU_STALE_MS: u64 = 50;
@@ -63,11 +63,6 @@ pub const YAW_KD_FIXED: f32 = 0.0;
 
 pub const PID_LIMIT_MIN: f32 = -0.4;
 pub const PID_LIMIT_MAX: f32 = 0.4;
-
-pub const ALT_KP_MIN: f32 = 0.0;
-pub const ALT_KP_MAX: f32 = 0.5;
-pub const ALT_KD_MIN: f32 = 0.0;
-pub const ALT_KD_MAX: f32 = 0.05;
 
 // --- IMU ---
 pub const CALIBRATION_TICKS: usize = (IMU_HZ * 2) as usize;

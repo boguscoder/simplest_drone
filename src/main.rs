@@ -96,10 +96,10 @@ async fn main(spawner: Spawner) {
         }
 
         #[cfg(feature = "telemetry")]
-        record.update(rc_ref, ());
-
-        #[cfg(feature = "telemetry")]
-        flush.update(rc_ref, ());
+        {
+            record.update(rc_ref, ());
+            flush.update(rc_ref, ());
+        }
 
         let throttle = if let (Some(imu), Some(rc)) = (imu, rc) {
             att_transformer
