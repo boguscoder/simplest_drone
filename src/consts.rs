@@ -3,9 +3,11 @@ use nalgebra::Vector3;
 // --- System & Hardware ---
 pub const TICK_HZ: u64 = 2000;
 pub const CYCLE_TIME: f32 = 1.0 / TICK_HZ as f32;
+pub const BARO_HZ: u64 = 50;
 pub const SBUS_BAUD: u32 = 100_000;
 pub const I2C_FREQ: u32 = 1_000_000;
 pub const IMU_I2C_ADDR: u8 = 0x69;
+pub const BARO_I2C_ADDR: u8 = 0x47;
 #[cfg(feature = "telemetry")]
 pub const IMU_HZ: u64 = TICK_HZ / 2;
 #[cfg(not(feature = "telemetry"))]
@@ -17,14 +19,14 @@ pub const USB_PID: u16 = 0xbabe;
 // --- Telemetry ---
 #[cfg(feature = "telemetry")]
 pub mod tele_consts {
-    pub const TELE_MAX_VALUES: usize = 9;
-    pub const TELE_FRAME_SIZE: usize = 2 + TELE_MAX_VALUES * 4;
     pub const FLASH_TELE_SIZE: usize = 1024 * 1024;
     pub const FLASH_TOTAL_SIZE: usize = 2048 * 1024;
     pub const BBOX_BUFFER_SIZE: usize = 475_000;
     pub const BBOX_TELE_DIVISOR: usize = 4;
 }
 
+#[cfg(feature = "telemetry")]
+pub use drone_consts::telemetry::TELE_FRAME_SIZE;
 #[cfg(feature = "telemetry")]
 pub use tele_consts::*;
 
@@ -34,6 +36,7 @@ pub const RC_MAX: u16 = 1811;
 pub const ARM_HOLD_TICKS: u64 = 1000;
 pub const DISARM_HOLD_TICKS: u64 = 100;
 pub const IMU_STALE_MS: u64 = 50;
+pub const BARO_STALE_MS: u64 = 200;
 pub const SWITCH_FOLLOWERS: usize = 2;
 
 // --- Tuning ---
@@ -63,6 +66,12 @@ pub const YAW_KD_FIXED: f32 = 0.0;
 
 pub const PID_LIMIT_MIN: f32 = -0.4;
 pub const PID_LIMIT_MAX: f32 = 0.4;
+
+pub const ALT_KP_FIXED: f32 = 0.12;
+pub const ALT_KI_FIXED: f32 = 0.02;
+pub const ALT_KD_FIXED: f32 = 0.01;
+pub const ALT_D_FILTER_CUTOFF_HZ: f32 = 10.0;
+pub const ALT_HOLD_THROTTLE_MIN: f32 = 0.15;
 
 // --- IMU ---
 pub const CALIBRATION_TICKS: usize = (IMU_HZ * 2) as usize;

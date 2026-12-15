@@ -43,7 +43,7 @@ pub async fn rc_task(mut uart: setup::UartReader) -> ! {
                             tele!(
                                 Mode::Rc,
                                 rc_data.roll(), rc_data.pitch(), rc_data.yaw(),
-                                rc_data.throttle(), rc_data.arm_switch(),
+                                rc_data.throttle(), rc_data.arm_switch(), rc_data.alt_hold(),
                                 rc_data.bbox_record(), rc_data.bbox_flush());
 
                             rc_sender.send(rc_data);

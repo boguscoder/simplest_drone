@@ -28,6 +28,10 @@ impl RcData {
         Self::normalize(self.0[4], RC_MIN, RC_MAX, 0.0, 1.0)
     }
 
+    pub fn alt_hold(&self) -> f32 {
+        Self::normalize(self.0[5], RC_MIN, RC_MAX, 0.0, 1.0)
+    }
+
     pub fn bbox_record(&self) -> f32 {
         Self::normalize(self.0[6], RC_MIN, RC_MAX, 0.0, 2.0)
     }

@@ -1,5 +1,6 @@
-use crate::consts::*;
 use crate::{
+    baro,
+    consts::*,
     device::I2cPeripheral,
     imu,
     led::{LED_STATE, SysState, led_task},
@@ -8,6 +9,12 @@ use crate::{
 
 #[cfg(feature = "telemetry")]
 use crate::blackbox;
+use bmp5xx::{
+    Bmp5xx,
+    iir::{Filter, Iir},
+    normal::OutputDataRate,
+    osr::Oversampling,
+};
 use embassy_dshot::{DshotPioTrait, DshotSpeed, rp::DshotPio};
 use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
 use embassy_executor::{Executor, Spawner};
@@ -31,6 +38,7 @@ pub type I2cHw = i2c::I2c<'static, I2cPeripheral, i2c::Async>;
 pub type SharedI2cBus = Mutex<CriticalSectionRawMutex, I2cHw>;
 pub type SharedI2cDevice = I2cDevice<'static, CriticalSectionRawMutex, I2cHw>;
 pub type ImuReader = Icm20948<BusI2c<SharedI2cDevice>, icm20948_async::MagEnabled>;
+pub type BaroReader = Bmp5xx<SharedI2cDevice, Delay>;
 pub type UartReader = UartRx<'static, uart::Async>;
 pub type NeoWs = PioWs2812<'static, PIO1, 0, 1, Grb>;
 
@@ -100,6 +108,23 @@ pub async fn connect(spawner: Spawner) -> impl DshotPioTrait<4> {
         .initialize_9dof()
         .await;
 
+    let mut baro = Bmp5xx::new(I2cDevice::new(i2c_bus), Delay, BARO_I2C_ADDR);
+    let baro_result = async {
+        baro.init().await?;
+        baro.osr_temp(Oversampling::X1);
+        baro.osr_pres(Oversampling::X8);
+        baro.iir(
+            Iir::default()
+                .enable(true)
+                .temp(Filter::Bypass)
+                .pres(Filter::Coeff1),
+        )
+        .await?;
+        baro.start_normal(true, OutputDataRate::Hz050).await?;
+        Ok::<_, bmp5xx::error::Error>(baro)
+    }
+    .await;
+
     static CORE_EXECUTOR: StaticCell<Executor> = StaticCell::new();
     static CORE_STACK: StaticCell<Stack<16384>> = StaticCell::new();
     static NEO_COMMON: StaticCell<Common<'static, PIO1>> = StaticCell::new();
@@ -117,24 +142,30 @@ pub async fn connect(spawner: Spawner) -> impl DshotPioTrait<4> {
         &*program,
     );
 
-    match imu_result {
-        Ok(imu) => {
-            embassy_rp::multicore::spawn_core1(
-                device.core1,
-                CORE_STACK.init(Stack::new()),
-                move || {
-                    let executor = CORE_EXECUTOR.init(Executor::new());
-                    executor.run(|spawner| {
-                        spawner.spawn(imu::imu_task(imu).unwrap());
-                    })
-                },
-            );
-        }
-        Err(e) => {
-            log::error!("Failed to initialize IMU: {:?}", e);
-            LED_STATE.sender().send(SysState::Fail);
-        }
+    let imu_ok = imu_result.is_ok();
+    let baro_ok = baro_result.is_ok();
+
+    if !imu_ok {
+        log::error!("Failed to initialize IMU");
     }
+    if !baro_ok {
+        log::error!("Failed to initialize Barometer");
+    }
+    if !imu_ok || !baro_ok {
+        LED_STATE.sender().send(SysState::Fail);
+    }
+
+    embassy_rp::multicore::spawn_core1(device.core1, CORE_STACK.init(Stack::new()), move || {
+        let executor = CORE_EXECUTOR.init(Executor::new());
+        executor.run(|spawner| {
+            if let Ok(imu) = imu_result {
+                spawner.spawn(imu::imu_task(imu).unwrap());
+            }
+            if let Ok(baro) = baro_result {
+                spawner.spawn(baro::baro_task(baro).unwrap());
+            }
+        })
+    });
 
     spawner.spawn(led_task(ws).unwrap());
 

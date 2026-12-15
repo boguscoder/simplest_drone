@@ -16,6 +16,10 @@ pub static BBOX_CHANNEL: TeleChannel = TeleChannel::new();
 #[macro_export]
 macro_rules! tele {
     ($cat:path, $($v:expr),+ $(,)?) => {
+        const _: () = assert!(
+            [$(stringify!($v)),+].len()
+                == ::drone_consts::telemetry::Mode::value_count($cat)
+        );
         #[cfg(feature = "telemetry")]
         {
             use portable_atomic::Ordering;
@@ -24,8 +28,8 @@ macro_rules! tele {
             ).unwrap_or(Mode::None);
             if current == $cat {
                 let values = [$($v as f32),+];
-                let n = values.len().min($crate::consts::TELE_MAX_VALUES);
-                let mut frame = [0u8; $crate::consts::TELE_FRAME_SIZE];
+                let n = values.len().min(::drone_consts::telemetry::TELE_MAX_VALUES);
+                let mut frame = [0u8; ::drone_consts::telemetry::TELE_FRAME_SIZE];
                 frame[0] = 0xAA;
                 frame[1] = n as u8;
                 for (i, v) in values.iter().take(n).enumerate() {
