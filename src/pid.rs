@@ -50,16 +50,24 @@ impl Pid {
         }
     }
 
-    pub fn update(&mut self, desired_rate: f32, measured_rate: f32) -> f32 {
-        self.update_inner(desired_rate, measured_rate, None)
+    pub fn update(&mut self, desired: f32, measured: f32) -> f32 {
+        self.update_inner(desired, measured, None)
     }
 
-    fn update_inner(
-        &mut self,
-        desired: f32,
-        measured: f32,
-        d_override: Option<f32>,
-    ) -> f32 {
+    pub fn update_with_derivative(&mut self, desired: f32, measured: f32, d: f32) -> f32 {
+        self.update_inner(desired, measured, Some(d))
+    }
+
+    pub fn reset(&mut self, measured: f32) {
+        self.i = 0.0;
+        self.error = 0.0;
+        self.measured_rate = measured;
+        if let Some(filter) = &mut self.d_lp {
+            filter.reset();
+        }
+    }
+
+    fn update_inner(&mut self, desired: f32, measured: f32, d_override: Option<f32>) -> f32 {
         let error_rate = desired - measured;
         // P term
         let p = error_rate * self.kp;
