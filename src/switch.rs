@@ -40,6 +40,7 @@ pub type SwitchWatch = Watch<CriticalSectionRawMutex, SwitchState, SWITCH_FOLLOW
 
 pub struct Switch<P: SwitchingPolicy> {
     state: SwitchState,
+    prev_state: SwitchState,
     ticks: u64,
     _policy: PhantomData<P>,
 }
@@ -48,12 +49,14 @@ impl<P: SwitchingPolicy> Switch<P> {
     pub const fn new() -> Self {
         Self {
             state: SwitchState::Inactive,
+            prev_state: SwitchState::Inactive,
             ticks: 0,
             _policy: PhantomData,
         }
     }
 
     pub fn update(&mut self, rc: &P::UpdateContext, ctx: P::SafetyContext) -> SwitchState {
+        self.prev_state = self.state;
         if P::force_off(rc, ctx) {
             self.ticks = 0;
             if self.state == SwitchState::Active {
@@ -110,6 +113,11 @@ impl<P: SwitchingPolicy> Switch<P> {
     #[inline(always)]
     pub fn state(&self) -> SwitchState {
         self.state
+    }
+
+    #[inline(always)]
+    pub fn went_on(&self) -> bool {
+        self.state == SwitchState::Active && self.prev_state == SwitchState::Inactive
     }
 }
 
