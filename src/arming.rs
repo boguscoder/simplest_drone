@@ -1,4 +1,4 @@
-use crate::rc::RcData;
+use crate::rc_data::RcData;
 use crate::{
     consts::{ARM_HOLD_TICKS, DISARM_HOLD_TICKS},
     switch::{SwitchWatch, SwitchingPolicy},

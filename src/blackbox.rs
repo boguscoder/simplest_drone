@@ -5,7 +5,7 @@ use crate::{
     device::FlashDmaChannel,
     device::Irqs,
     led::{LED_STATE, SysState},
-    rc::RcData,
+    rc_data::RcData,
     switch::{SwitchWatch, SwitchingPolicy},
     telemetry::{BBOX_CHANNEL, TELE_MODE, USB_CHANNEL},
 };

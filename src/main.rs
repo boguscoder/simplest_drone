@@ -13,7 +13,9 @@ mod imu;
 mod led;
 mod motor;
 mod pid;
+mod imu_data;
 mod rc;
+mod rc_data;
 mod setup;
 mod switch;
 mod usb;
@@ -36,7 +38,7 @@ use embassy_executor::Spawner;
 use embassy_time::{Duration, Instant, Ticker};
 use led::{LED_STATE, SysState};
 use panic_probe as _;
-use rc::RcData;
+use rc_data::RcData;
 use switch::{Switch, SwitchState};
 
 #[embassy_executor::main]

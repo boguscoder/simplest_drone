@@ -1,8 +1,8 @@
 use crate::consts::*;
 use crate::{
-    imu::ImuData,
+    imu_data::ImuData,
     pid::{Limits, Pid},
-    rc::RcData,
+    rc_data::RcData,
 };
 use drone_consts::telemetry::*;
 

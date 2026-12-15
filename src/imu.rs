@@ -1,5 +1,6 @@
 use crate::{
     consts::*,
+    imu_data::ImuData,
     led::{LED_STATE, SysState},
     setup,
 };
@@ -8,13 +9,6 @@ use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, watch::Watch};
 use embassy_time::{Duration, Ticker, Timer};
 use nalgebra::Vector3;
 use signal_filters::{Pt2Filterf32, SignalFilter};
-
-#[derive(Clone)]
-pub struct ImuData {
-    pub gyro: Vector3<f32>,
-    pub acc: Vector3<f32>,
-    pub mag: Vector3<f32>,
-}
 
 pub static IMU_DATA: Watch<CriticalSectionRawMutex, ImuData, 1> = Watch::new();
 
