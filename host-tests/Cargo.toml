@@ -1,0 +1,22 @@
+[package]
+name = "drone-host-tests"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Run tests with ./test.sh (auto-detects the host triple; works on
+# macOS and Linux). Pass extra args through, e.g.:
+#   ./test.sh --test switch
+
+[features]
+# Declared so the #[cfg(feature = "telemetry")] blocks in the included
+# firmware sources are recognized (and stay off) on the host.
+telemetry = []
+
+[dependencies]
+drone_consts = { path = "../../drone_consts" }
+nalgebra = "0.33"
+signal-filters = "0.1.10"
+embassy-sync = "0.8.0"
+log = "0.4"
+critical-section = { version = "1.1", features = ["std"] }
