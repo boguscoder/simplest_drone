@@ -24,6 +24,8 @@ static FLUSH_STATE: SwitchWatch = SwitchWatch::new();
 static RECORD_STATE: SwitchWatch = SwitchWatch::new();
 pub static DUMP_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
+const RECORD_DEFAULT_MODE: Mode = Mode::Imu;
+
 pub struct FlushSwitch;
 
 impl SwitchingPolicy for FlushSwitch {
@@ -252,35 +254,30 @@ pub async fn flash_logger_task(mut logger: FlashLogger<'static>) {
             Either3::First(()) => {
                 DUMP_SIGNAL.try_take();
 
-                log::info!("Starting IMU dump to ring buffer in RAM");
-
                 logger.clear_cache();
 
-                if TELE_MODE
-                    .compare_exchange(
-                        Mode::None as u8,
-                        Mode::Imu as u8,
-                        Ordering::Acquire,
-                        Ordering::Relaxed,
-                    )
-                    .is_err()
-                {
-                    log::warn!("Telemetry tool seems to be ON, pick None and rearm to record IMU");
-                    continue;
-                }
+                let mode = match TELE_MODE.compare_exchange(
+                    Mode::None as u8,
+                    RECORD_DEFAULT_MODE as u8,
+                    Ordering::Acquire,
+                    Ordering::Relaxed,
+                ) {
+                    Ok(_) => RECORD_DEFAULT_MODE,
+                    Err(cur) => Mode::try_from(cur).unwrap_or(RECORD_DEFAULT_MODE),
+                };
+
+                log::info!("Recording {:?} to ring buffer in RAM", mode);
 
                 let mut frame_count = 0;
 
                 while record.is_on() {
                     let frame = receiver.receive().await;
                     if frame_count % BBOX_TELE_DIVISOR == 0 && !logger.cache_frame(&frame) {
-                        log::info!("Stopped IMU dump, disarmed or out of memory");
+                        log::info!("Stopped recording, disarmed or out of memory");
                         break;
                     }
                     frame_count += 1;
                 }
-
-                TELE_MODE.store(Mode::None as u8, Ordering::Release);
             }
             Either3::Second(()) => {
                 LED_STATE.sender().send(SysState::Flashing);
