@@ -28,7 +28,7 @@ pub async fn led_task(mut ws: NeoWs) -> ! {
         let (base, half_period_ms) = match state {
             SysState::Placement => (RGB8::new(0, 0, 255), 500),     // blue
             SysState::Calibration => (RGB8::new(255, 140, 0), 500), // orange
-            SysState::Ready => (RGB8::new(150, 150, 150), 0),       // white
+            SysState::Ready => (RGB8::new(50, 50, 50), 0),          // white
             SysState::Armed => (RGB8::new(0, 255, 0), 0),           // green
             #[cfg(feature = "telemetry")]
             SysState::Flashing => (RGB8::new(255, 0, 255), 500),    // magenta
