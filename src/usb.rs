@@ -77,7 +77,7 @@ async fn usb_telemetry_task(mut sender: Sender<'static, UsbDriver>) {
         sender.wait_connection().await;
         loop {
             let frame = receiver.receive().await;
-            let len = frame[1] as usize;
+            let len = (frame[1] & 0x0F) as usize;
             let frame_len = 2 + len * 4;
             if sender.write_packet(&frame[..frame_len]).await.is_err() {
                 break;

@@ -31,7 +31,7 @@ macro_rules! tele {
                 let n = values.len().min(::drone_consts::telemetry::TELE_MAX_VALUES);
                 let mut frame = [0u8; ::drone_consts::telemetry::TELE_FRAME_SIZE];
                 frame[0] = 0xAA;
-                frame[1] = n as u8;
+                frame[1] = (($cat as u8) << 4) | n as u8;
                 for (i, v) in values.iter().take(n).enumerate() {
                     frame[2 + i * 4..6 + i * 4].copy_from_slice(&v.to_le_bytes());
                 }
