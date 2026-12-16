@@ -2,7 +2,9 @@
 set -u
 
 if command -v probe-rp-usb >/dev/null 2>&1; then
-    probe-rp-usb reset >/dev/null 2>&1 || true
+    probe-rp-usb reset || echo "hot reset failed — hold BOOTSEL and re-run"
+else
+    echo "probe-rp-usb not found — hold BOOTSEL and re-run"
 fi
 
 i=0
