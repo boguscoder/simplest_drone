@@ -24,7 +24,7 @@ static FLUSH_STATE: SwitchWatch = SwitchWatch::new();
 static RECORD_STATE: SwitchWatch = SwitchWatch::new();
 pub static DUMP_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
-const RECORD_DEFAULT_MODE: Mode = Mode::Imu;
+const RECORD_DEFAULT_MODE: Mode = Mode::Attitude;
 
 pub struct FlushSwitch;
 
