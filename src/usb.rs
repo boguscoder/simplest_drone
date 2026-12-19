@@ -1,5 +1,8 @@
 #[cfg(feature = "telemetry")]
-use crate::{cmd, telemetry::USB_CHANNEL};
+use crate::{
+    cmd,
+    telemetry::{PARAM_VALUE_CHANNEL, USB_CHANNEL},
+};
 #[cfg(feature = "telemetry")]
 use embassy_futures::join::{join, join3};
 #[cfg(feature = "telemetry")]
@@ -72,14 +75,19 @@ async fn usb_log_task(class: CdcAcmClass<'static, UsbDriver>) {
 
 #[cfg(feature = "telemetry")]
 async fn usb_telemetry_task(mut sender: Sender<'static, UsbDriver>) {
-    let receiver = USB_CHANNEL.receiver();
+    use embassy_futures::select::{Either, select};
+
+    let tele_receiver = USB_CHANNEL.receiver();
+    let value_receiver = PARAM_VALUE_CHANNEL.receiver();
     loop {
         sender.wait_connection().await;
         loop {
-            let frame = receiver.receive().await;
-            let len = (frame[1] & 0x0F) as usize;
-            let frame_len = 2 + len * 4;
-            if sender.write_packet(&frame[..frame_len]).await.is_err() {
+            let either = select(value_receiver.receive(), tele_receiver.receive()).await;
+            let (frame, len) = match either {
+                Either::First(value) => (value, 6),
+                Either::Second(tele) => (tele, 2 + (tele[1] & 0x0F) as usize * 4),
+            };
+            if sender.write_packet(&frame[..len]).await.is_err() {
                 break;
             }
         }
@@ -94,7 +102,7 @@ async fn usb_read_task(mut receiver: Receiver<'static, UsbDriver>) {
 
         while let Ok(count) = receiver.read_packet(&mut buf).await {
             if count > 0 {
-                cmd::process_payload(&buf[..count]);
+                cmd::process_payload(&buf[..count]).await;
             }
         }
     }

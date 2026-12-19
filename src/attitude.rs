@@ -1,4 +1,4 @@
-use crate::consts::{AHRS_BETA, CYCLE_TIME};
+use crate::consts::CYCLE_TIME;
 use ahrs::{Ahrs, Madgwick};
 use nalgebra::{UnitQuaternion, Vector3};
 
@@ -7,9 +7,9 @@ pub struct Attitude {
 }
 
 impl Attitude {
-    pub fn new() -> Attitude {
+    pub fn new(beta: f32) -> Attitude {
         Attitude {
-            ahrs: Madgwick::new(CYCLE_TIME, AHRS_BETA),
+            ahrs: Madgwick::new(CYCLE_TIME, beta),
         }
     }
 

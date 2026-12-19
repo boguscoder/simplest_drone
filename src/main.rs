@@ -16,6 +16,7 @@ mod imu;
 mod imu_data;
 mod led;
 mod motor;
+mod params;
 mod pid;
 mod rc;
 mod rc_data;
@@ -62,7 +63,9 @@ async fn main(spawner: Spawner) {
         baro::ALT_DATA.receiver().unwrap(),
     );
 
-    let (mut att_transformer, mut alt_estimator) = (Attitude::new(), AltitudeEstimator::new());
+    let params = params::snapshot().await;
+    let (mut att_transformer, mut alt_estimator) =
+        (Attitude::new(params.ahrs_beta), AltitudeEstimator::new(&params));
 
     #[cfg(feature = "telemetry")]
     let (mut record, mut flush) = (Switch::<RecordSwitch>::new(), Switch::<FlushSwitch>::new());
@@ -72,7 +75,7 @@ async fn main(spawner: Spawner) {
     let mut last_imu: Option<Instant> = None;
     let mut last_baro: Option<Instant> = None;
     let mut led: Option<SysState> = None;
-    let mut motor = motor::MotorInput::new(CYCLE_TIME);
+    let mut motor = motor::MotorInput::new(CYCLE_TIME, &params);
 
     loop {
         let now = Instant::now();

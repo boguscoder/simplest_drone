@@ -5,7 +5,6 @@
 mod alt_hold;
 #[path = "../../src/arming.rs"]
 mod arming;
-#[allow(dead_code)]
 #[path = "../../src/consts.rs"]
 mod consts;
 #[path = "../../src/rc_data.rs"]

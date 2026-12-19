@@ -1,3 +1,4 @@
+use crate::consts::PID_I_LIMIT;
 use signal_filters::{Pt2Filterf32, SignalFilter};
 
 #[derive(Copy, Clone)]
@@ -44,7 +45,7 @@ impl Pid {
             error: 0.0,
             measured_rate: 0.0,
             cycle_time,
-            limit_i: 0.1,
+            limit_i: PID_I_LIMIT,
             limit_pid,
             d_lp,
         }
@@ -65,6 +66,14 @@ impl Pid {
         if let Some(filter) = &mut self.d_lp {
             filter.reset();
         }
+    }
+
+    pub fn zero_i(&mut self) {
+        self.i = 0.0;
+    }
+
+    pub fn i_term(&self) -> f32 {
+        self.i
     }
 
     fn update_inner(&mut self, desired: f32, measured: f32, d_override: Option<f32>) -> f32 {

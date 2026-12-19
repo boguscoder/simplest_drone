@@ -33,6 +33,7 @@ pub use tele_consts::*;
 // --- RC & Input ---
 pub const RC_MIN: u16 = 174;
 pub const RC_MAX: u16 = 1811;
+pub const RC_TIMEOUT_MS: u64 = 100;
 pub const ARM_HOLD_TICKS: u64 = 1000;
 pub const DISARM_HOLD_TICKS: u64 = 100;
 pub const IMU_STALE_MS: u64 = 50;
@@ -46,8 +47,8 @@ pub const THROTTLE_STICK_MAX: f32 = MAX_POWER - THROTTLE_HEADROOM;
 pub const THROTTLE_MIN: f32 = 48.0;
 const THROTTLE_MAX: f32 = 2047.0;
 pub const SLOPE: f32 = THROTTLE_MAX - THROTTLE_MIN;
-pub const YAW_RATE: f32 = 200.0 * core::f32::consts::PI / 180.0;
-pub const MAX_LEAN_ANGLE: f32 = 45.0 * core::f32::consts::PI / 180.0;
+pub const YAW_RATE_DEG: f32 = 200.0;
+pub const MAX_LEAN_ANGLE_DEG: f32 = 45.0;
 pub const ANGLE_P_GAIN: f32 = 5.0;
 pub const RATE_FILTER_CUTOFF_HZ: f32 = 100.0;
 pub const D_FILTER_CUTOFF_HZ: f32 = 25.0;
@@ -66,12 +67,19 @@ pub const YAW_KD_FIXED: f32 = 0.0;
 
 pub const PID_LIMIT_MIN: f32 = -0.4;
 pub const PID_LIMIT_MAX: f32 = 0.4;
+pub const PID_I_LIMIT: f32 = 0.1;
 
 pub const ALT_KP_FIXED: f32 = 0.12;
 pub const ALT_KI_FIXED: f32 = 0.02;
 pub const ALT_KD_FIXED: f32 = 0.01;
 pub const ALT_D_FILTER_CUTOFF_HZ: f32 = 10.0;
 pub const ALT_HOLD_THROTTLE_MIN: f32 = 0.15;
+
+// --- Altitude estimator ---
+pub const TAU_ALT: f32 = 0.5;
+pub const TAU_VEL: f32 = 4.0;
+pub const AZ_FILTER_HZ: f32 = 15.0;
+pub const FILTER_DT: f32 = CYCLE_TIME;
 
 // --- IMU ---
 pub const CALIBRATION_TICKS: usize = (IMU_HZ * 2) as usize;

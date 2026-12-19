@@ -1,5 +1,7 @@
 //! PID controller unit tests.
 
+#[path = "../../src/consts.rs"]
+mod consts;
 #[path = "../../src/pid.rs"]
 mod pid;
 

@@ -1,4 +1,4 @@
-use crate::{rc_data::RcData, setup};
+use crate::{consts::RC_TIMEOUT_MS, rc_data::RcData, setup};
 use drone_consts::telemetry::*;
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, watch::Watch};
 use embassy_time::{Duration, with_timeout};
@@ -22,7 +22,7 @@ fn change_state(state: &mut RcError, new_state: RcError) {
 
 #[embassy_executor::task]
 pub async fn rc_task(mut uart: setup::UartReader) -> ! {
-    let rc_timeout = Duration::from_millis(100);
+    let rc_timeout = Duration::from_millis(RC_TIMEOUT_MS);
     let mut read_buffer = [0u8; 25];
     let mut sbusparser = sbus::SBusPacketParser::new();
     let rc_sender = RC_DATA.sender();

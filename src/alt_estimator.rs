@@ -1,27 +1,28 @@
-use crate::imu_data::ImuData;
+use crate::consts::FILTER_DT;
+use crate::{imu_data::ImuData, params::Params};
 use nalgebra::UnitQuaternion;
 use signal_filters::{Pt2Filterf32, SignalFilter};
 
 const GRAVITY: f32 = 9.81;
-const TAU_ALT: f32 = 0.5;
-const TAU_VEL: f32 = 4.0;
-const AZ_FILTER_HZ: f32 = 15.0;
-const FILTER_DT: f32 = 0.0005;
 
 pub struct AltitudeEstimator {
     estimated_alt: f32,
     velocity_z: f32,
     az_filter: Pt2Filterf32,
+    tau_alt: f32,
+    tau_vel: f32,
 }
 
 impl AltitudeEstimator {
-    pub fn new() -> AltitudeEstimator {
+    pub fn new(params: &Params) -> AltitudeEstimator {
         let mut az_filter = Pt2Filterf32::new();
-        az_filter.set_cutoff_frequency(AZ_FILTER_HZ, FILTER_DT);
+        az_filter.set_cutoff_frequency(params.az_filter_hz, FILTER_DT);
         AltitudeEstimator {
             estimated_alt: 0.0,
             velocity_z: 0.0,
             az_filter,
+            tau_alt: params.tau_alt,
+            tau_vel: params.tau_vel,
         }
     }
 
@@ -50,8 +51,8 @@ impl AltitudeEstimator {
 
         if let Some(baro_alt) = baro_alt {
             let err = baro_alt - self.estimated_alt;
-            self.estimated_alt += err * dt / (TAU_ALT + dt);
-            self.velocity_z += err * dt / TAU_VEL;
+            self.estimated_alt += err * dt / (self.tau_alt + dt);
+            self.velocity_z += err * dt / self.tau_vel;
         }
 
         self.estimated_alt

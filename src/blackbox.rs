@@ -2,17 +2,15 @@ use crate::{
     consts::{
         BBOX_BUFFER_SIZE, BBOX_TELE_DIVISOR, FLASH_TELE_SIZE, FLASH_TOTAL_SIZE, TELE_FRAME_SIZE,
     },
-    device::FlashDmaChannel,
-    device::Irqs,
     led::{LED_STATE, SysState},
+    params,
     rc_data::RcData,
     switch::{SwitchWatch, SwitchingPolicy},
     telemetry::{BBOX_CHANNEL, TELE_MODE, USB_CHANNEL},
 };
-use drone_consts::telemetry::*;
-use embassy_futures::select::{Either3, select3};
+use drone_consts::{params::ParamId, telemetry::*};
+use embassy_futures::select::{Either4, select4};
 use embassy_rp::{
-    Peri,
     flash::{Async, ERASE_SIZE, Flash, PAGE_SIZE},
     peripherals::FLASH,
 };
@@ -23,8 +21,12 @@ use portable_atomic::Ordering;
 static FLUSH_STATE: SwitchWatch = SwitchWatch::new();
 static RECORD_STATE: SwitchWatch = SwitchWatch::new();
 pub static DUMP_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+pub static SAVE_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
 const RECORD_DEFAULT_MODE: Mode = Mode::Attitude;
+
+const CFG_MAGIC: [u8; 4] = *b"PRM1";
+const CFG_OFFSET: u32 = (FLASH_TOTAL_SIZE - ERASE_SIZE) as u32;
 
 pub struct FlushSwitch;
 
@@ -90,17 +92,38 @@ pub struct FlashLogger<'d> {
 }
 
 impl<'d> FlashLogger<'d> {
-    pub fn new(flash: Peri<'d, FLASH>, dma: Peri<'d, FlashDmaChannel>) -> Self {
+    pub fn new(flash: Flash<'d, FLASH, Async, FLASH_TOTAL_SIZE>) -> Self {
         let flash_base = 0x10000000;
         let binary_end = unsafe { &__end_block_addr as *const u8 as usize };
         let flash_tele_start = ((binary_end - flash_base) + (ERASE_SIZE - 1)) & !(ERASE_SIZE - 1);
-        let flash = Flash::new(flash, dma, Irqs);
         Self {
             flash,
             flash_offset: flash_tele_start,
             ram_buffer: unsafe { &mut *core::ptr::addr_of_mut!(RAM_BUFFER) },
             ram_cursor: 0,
         }
+    }
+
+    pub async fn save_params(&mut self) {
+        let values = params::values().await;
+        let mut page = [0xFFu8; PAGE_SIZE];
+        page[0..4].copy_from_slice(&CFG_MAGIC);
+        page[4..8].copy_from_slice(&params::defaults_fingerprint().to_le_bytes());
+        for (i, v) in values.iter().enumerate() {
+            let o = 8 + i * 4;
+            page[o..o + 4].copy_from_slice(&v.to_le_bytes());
+        }
+
+        let off = CFG_OFFSET;
+        if let Err(e) = self.flash.erase(off, off + ERASE_SIZE as u32).await {
+            log::error!("Config erase failed: {:?}", e);
+            return;
+        }
+        if let Err(e) = self.flash.write(off, &page).await {
+            log::error!("Config write failed: {:?}", e);
+            return;
+        }
+        log::info!("Tuned params saved to flash");
     }
 
     pub fn clear_cache(&mut self) {
@@ -243,6 +266,28 @@ impl<'d> FlashLogger<'d> {
     }
 }
 
+pub async fn load_config(flash: &mut Flash<'_, FLASH, Async, FLASH_TOTAL_SIZE>) {
+    let mut buf = [0xFFu8; PAGE_SIZE];
+    if flash.read(CFG_OFFSET, &mut buf).await.is_err() {
+        return;
+    }
+    if buf[0..4] != CFG_MAGIC {
+        return;
+    }
+    let fingerprint = u32::from_le_bytes(buf[4..8].try_into().unwrap());
+    if fingerprint != params::defaults_fingerprint() {
+        log::info!("Config sector from different firmware defaults — using built-in defaults");
+        return;
+    }
+    let mut values = [0f32; ParamId::COUNT];
+    for (i, v) in values.iter_mut().enumerate() {
+        let o = 8 + i * 4;
+        *v = f32::from_le_bytes(buf[o..o + 4].try_into().unwrap());
+    }
+    params::load_values(values).await;
+    log::info!("Loaded tuned params from flash");
+}
+
 #[embassy_executor::task]
 pub async fn flash_logger_task(mut logger: FlashLogger<'static>) {
     let receiver = BBOX_CHANNEL.receiver();
@@ -250,8 +295,15 @@ pub async fn flash_logger_task(mut logger: FlashLogger<'static>) {
     let mut flush = FlushSwitch::subscriber();
 
     loop {
-        match select3(record.wait_on(), DUMP_SIGNAL.wait(), flush.wait_on()).await {
-            Either3::First(()) => {
+        match select4(
+            record.wait_on(),
+            DUMP_SIGNAL.wait(),
+            flush.wait_on(),
+            SAVE_SIGNAL.wait(),
+        )
+        .await
+        {
+            Either4::First(()) => {
                 DUMP_SIGNAL.try_take();
 
                 logger.clear_cache();
@@ -279,15 +331,19 @@ pub async fn flash_logger_task(mut logger: FlashLogger<'static>) {
                     frame_count += 1;
                 }
             }
-            Either3::Second(()) => {
+            Either4::Second(()) => {
                 LED_STATE.sender().send(SysState::Flashing);
                 logger.dump_to_channel().await;
                 LED_STATE.sender().send(SysState::Ready);
             }
-            Either3::Third(()) => {
+            Either4::Third(()) => {
                 LED_STATE.sender().send(SysState::Flashing);
                 logger.commit_to_flash().await;
                 LED_STATE.sender().send(SysState::Ready);
+            }
+            Either4::Fourth(()) => {
+                SAVE_SIGNAL.try_take();
+                logger.save_params().await;
             }
         }
     }

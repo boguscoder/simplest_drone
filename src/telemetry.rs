@@ -12,6 +12,8 @@ pub type TeleChannel = embassy_sync::channel::Channel<
 pub static USB_CHANNEL: TeleChannel = TeleChannel::new();
 #[cfg(feature = "telemetry")]
 pub static BBOX_CHANNEL: TeleChannel = TeleChannel::new();
+#[cfg(feature = "telemetry")]
+pub static PARAM_VALUE_CHANNEL: TeleChannel = TeleChannel::new();
 
 #[macro_export]
 macro_rules! tele {
@@ -30,7 +32,7 @@ macro_rules! tele {
                 let values = [$($v as f32),+];
                 let n = values.len().min(::drone_consts::telemetry::TELE_MAX_VALUES);
                 let mut frame = [0u8; ::drone_consts::telemetry::TELE_FRAME_SIZE];
-                frame[0] = 0xAA;
+                frame[0] = ::drone_consts::telemetry::TELE_START;
                 frame[1] = (($cat as u8) << 4) | n as u8;
                 for (i, v) in values.iter().take(n).enumerate() {
                     frame[2 + i * 4..6 + i * 4].copy_from_slice(&v.to_le_bytes());

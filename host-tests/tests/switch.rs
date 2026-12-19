@@ -1,12 +1,10 @@
 //! Switch state-machine unit tests.
 #![feature(associated_type_defaults)]
 
-#[path = "../../src/switch.rs"]
-mod switch;
-
-#[allow(dead_code)]
 #[path = "../../src/consts.rs"]
 mod consts;
+#[path = "../../src/switch.rs"]
+mod switch;
 
 use switch::{Switch, SwitchState, SwitchWatch, SwitchingPolicy};
 
