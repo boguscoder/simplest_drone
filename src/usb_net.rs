@@ -103,6 +103,8 @@ const TCP_RX_SIZE: usize = 512;
 const TCP_TX_SIZE: usize = 4096;
 const CMD_BUF_SIZE: usize = 256;
 
+const TCP_LIVENESS_MS: u64 = 5_000;
+
 #[embassy_executor::task]
 pub async fn ncm_task(runner: NcmRunner<'static>) {
     runner.run().await
@@ -263,14 +265,29 @@ pub async fn tcp_task(stack: embassy_net::Stack<'static>) {
 
         let (mut reader, mut writer) = socket.split();
         loop {
-            let event = select(reader.read(cmd_buf), async {
-                let frame = select(value_receiver.receive(), tele_receiver.receive()).await;
-                let (frame, len) = match frame {
-                    Either::First(value) => (value, 6),
-                    Either::Second(tele) => (tele, 2 + (tele[1] & 0x0F) as usize * 4),
-                };
-                writer.write(&frame[..len]).await.map(|_| ())
-            })
+            let event = select(
+                reader.read(cmd_buf),
+                select(
+                    async {
+                        let frame = select(value_receiver.receive(), tele_receiver.receive()).await;
+                        let (frame, len) = match frame {
+                            Either::First(value) => (value, 6),
+                            Either::Second(tele) => (tele, 2 + (tele[1] & 0x0F) as usize * 4),
+                        };
+                        // write() may be partial (TX buffer pressure); a dropped
+                        // tail desyncs the peer's frame parser for one frame
+                        let mut off = 0;
+                        while off < len {
+                            match writer.write(&frame[off..len]).await {
+                                Ok(n) => off += n,
+                                Err(_) => return Err(embassy_net::tcp::Error::ConnectionReset),
+                            }
+                        }
+                        Ok(())
+                    },
+                    embassy_time::Timer::after_millis(TCP_LIVENESS_MS),
+                ),
+            )
             .await;
 
             let disconnected = match event {
@@ -279,8 +296,9 @@ pub async fn tcp_task(stack: embassy_net::Stack<'static>) {
                     false
                 }
                 Either::First(_) => true, // EOF or error
-                Either::Second(Ok(())) => false,
-                Either::Second(Err(_)) => true,
+                Either::Second(Either::First(Ok(()))) => false,
+                Either::Second(Either::First(Err(_))) => true,
+                Either::Second(Either::Second(())) => true, // liveness timeout
             };
             if disconnected {
                 break;
