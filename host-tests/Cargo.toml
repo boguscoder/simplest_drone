@@ -9,9 +9,11 @@ publish = false
 #   ./test.sh --test switch
 
 [features]
-# Declared so the #[cfg(feature = "telemetry")] blocks in the included
-# firmware sources are recognized (and stay off) on the host.
+# Declared so the #[cfg(feature = "...")] blocks in the included firmware
+# sources are recognized (and stay off) on the host.
 telemetry = []
+serial = []
+net = []
 
 [lints.rust]
 dead_code = "allow"
