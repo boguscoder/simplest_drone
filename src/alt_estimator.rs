@@ -42,9 +42,7 @@ impl AltitudeEstimator {
             + 2.0 * (y * z + w * x) * imu.acc[1]
             + (w * w - x * x - y * y + z * z) * imu.acc[2];
 
-        let az = self
-            .az_filter
-            .update(accel_z_earth - GRAVITY);
+        let az = self.az_filter.update(accel_z_earth - GRAVITY);
 
         self.velocity_z += az * dt;
         self.estimated_alt += self.velocity_z * dt;

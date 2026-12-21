@@ -1,4 +1,10 @@
-use crate::{consts::*, imu_data::ImuData, params::Params, pid::{Limits, Pid}, rc_data::RcData};
+use crate::{
+    consts::*,
+    imu_data::ImuData,
+    params::Params,
+    pid::{Limits, Pid},
+    rc_data::RcData,
+};
 use drone_consts::telemetry::*;
 
 pub fn pid_to_throttle(rc: f32, max_power: f32) -> u16 {

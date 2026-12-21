@@ -64,8 +64,10 @@ async fn main(spawner: Spawner) {
     );
 
     let params = params::snapshot().await;
-    let (mut att_transformer, mut alt_estimator) =
-        (Attitude::new(params.ahrs_beta), AltitudeEstimator::new(&params));
+    let (mut att_transformer, mut alt_estimator) = (
+        Attitude::new(params.ahrs_beta),
+        AltitudeEstimator::new(&params),
+    );
 
     #[cfg(feature = "telemetry")]
     let (mut record, mut flush) = (Switch::<RecordSwitch>::new(), Switch::<FlushSwitch>::new());
@@ -100,9 +102,8 @@ async fn main(spawner: Spawner) {
             }
             None => alt_reader.try_get(),
         };
-        let baro_ok = last_baro.is_some_and(|t| {
-            now.duration_since(t) <= Duration::from_millis(BARO_STALE_MS)
-        });
+        let baro_ok = last_baro
+            .is_some_and(|t| now.duration_since(t) <= Duration::from_millis(BARO_STALE_MS));
 
         let rc_ref = rc.as_ref().unwrap_or(&ZERO_RC);
         arming.update(rc_ref, rc.is_some() && imu_ok);
@@ -135,8 +136,7 @@ async fn main(spawner: Spawner) {
             att_transformer
                 .update(&imu.gyro, &imu.acc, &imu.mag, loop_dt)
                 .map(|quat| {
-                    let alt =
-                        alt_estimator.update(&quat, &imu, baro_ok.then_some(alt), loop_dt);
+                    let alt = alt_estimator.update(&quat, &imu, baro_ok.then_some(alt), loop_dt);
                     let att: [f32; 3] = quat.euler_angles().into();
                     tele!(Mode::Attitude, att[0], att[1], att[2], alt);
 

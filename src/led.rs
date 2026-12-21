@@ -25,6 +25,7 @@ pub async fn led_task(mut ws: NeoWs) -> ! {
     loop {
         let state = sys_rx.try_get().unwrap_or(SysState::Placement);
         // (color, half-period ms); 0 = solid
+        #[rustfmt::skip]
         let (base, half_period_ms) = match state {
             SysState::Placement => (RGB8::new(0, 0, 255), 500),     // blue
             SysState::Calibration => (RGB8::new(255, 140, 0), 500), // orange
@@ -40,7 +41,8 @@ pub async fn led_task(mut ws: NeoWs) -> ! {
             Timer::after_millis(250).await;
         } else {
             on = !on;
-            ws.write(&[if on { base } else { RGB8::new(0, 0, 0) }]).await;
+            ws.write(&[if on { base } else { RGB8::new(0, 0, 0) }])
+                .await;
             Timer::after_millis(half_period_ms).await;
         }
     }

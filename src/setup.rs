@@ -50,16 +50,10 @@ pub async fn connect(spawner: Spawner) -> impl DshotPioTrait<4> {
     spawner.spawn(usb::usb_setup(device.usb).unwrap());
     #[cfg(feature = "telemetry")]
     {
-        let mut flash = embassy_rp::flash::Flash::new(
-            device.flash.peri,
-            device.flash.dma,
-            crate::device::Irqs,
-        );
+        let mut flash =
+            embassy_rp::flash::Flash::new(device.flash.peri, device.flash.dma, crate::device::Irqs);
         blackbox::load_config(&mut flash).await;
-        spawner.spawn(
-            blackbox::flash_logger_task(blackbox::FlashLogger::new(flash))
-                .unwrap(),
-        );
+        spawner.spawn(blackbox::flash_logger_task(blackbox::FlashLogger::new(flash)).unwrap());
     }
 
     // RC via SBUS setup //
