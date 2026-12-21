@@ -12,7 +12,7 @@ pub type TeleChannel = embassy_sync::channel::Channel<
 pub static USB_CHANNEL: TeleChannel = TeleChannel::new();
 #[cfg(feature = "telemetry")]
 pub static BBOX_CHANNEL: TeleChannel = TeleChannel::new();
-#[cfg(feature = "telemetry")]
+#[cfg(any(feature = "serial", feature = "net"))]
 pub static PARAM_VALUE_CHANNEL: TeleChannel = TeleChannel::new();
 
 #[macro_export]

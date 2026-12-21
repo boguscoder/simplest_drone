@@ -21,7 +21,7 @@ pub const USB_PID: u16 = 0xbabe;
 pub mod tele_consts {
     pub const FLASH_TELE_SIZE: usize = 1024 * 1024;
     pub const FLASH_TOTAL_SIZE: usize = 2048 * 1024;
-    pub const BBOX_BUFFER_SIZE: usize = 475_000;
+    pub const BBOX_BUFFER_SIZE: usize = 440_000;
     pub const BBOX_TELE_DIVISOR: usize = 4;
 }
 

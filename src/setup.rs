@@ -47,7 +47,7 @@ pub async fn connect(spawner: Spawner) -> impl DshotPioTrait<4> {
 
     let device = crate::device::Device::new(peripherals);
 
-    spawner.spawn(usb::usb_setup(device.usb).unwrap());
+    spawner.spawn(usb::usb_setup(device.usb, spawner).unwrap());
     #[cfg(feature = "telemetry")]
     {
         let mut flash =

@@ -127,12 +127,12 @@ pub async fn snapshot() -> Params {
     *PARAMS.lock().await
 }
 
-#[cfg(feature = "telemetry")]
+#[cfg(any(feature = "serial", feature = "net"))]
 pub async fn apply(id: ParamId, value: f32) {
     PARAMS.lock().await.set(id, value);
 }
 
-#[cfg(feature = "telemetry")]
+#[cfg(any(feature = "serial", feature = "net"))]
 pub async fn get(id: ParamId) -> f32 {
     PARAMS.lock().await.get(id)
 }

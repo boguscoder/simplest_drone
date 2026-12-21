@@ -24,8 +24,11 @@ mod setup;
 mod switch;
 mod usb;
 
-#[cfg(feature = "telemetry")]
+#[cfg(any(feature = "serial", feature = "net"))]
 mod cmd;
+
+#[cfg(feature = "net")]
+mod usb_net;
 
 #[cfg(feature = "telemetry")]
 mod blackbox;

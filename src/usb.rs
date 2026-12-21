@@ -1,21 +1,23 @@
-#[cfg(feature = "telemetry")]
+use crate::consts::{USB_PID, USB_VID};
+#[cfg(feature = "net")]
+use crate::usb_net;
+#[cfg(feature = "serial")]
 use crate::{
     cmd,
     telemetry::{PARAM_VALUE_CHANNEL, USB_CHANNEL},
 };
-#[cfg(feature = "telemetry")]
-use embassy_futures::join::{join, join3};
-#[cfg(feature = "telemetry")]
-use embassy_usb::class::cdc_acm::{CdcAcmClass, Receiver, Sender, State};
-
-use crate::consts::{USB_PID, USB_VID};
-
+#[cfg(feature = "serial")]
+use embassy_futures::join::join;
+#[cfg(feature = "serial")]
+use embassy_futures::join::join3;
 use embassy_rp::{
     bind_interrupts,
     peripherals::USB,
     rom_data::reset_to_usb_boot,
     usb::{Driver, InterruptHandler},
 };
+#[cfg(feature = "serial")]
+use embassy_usb::class::cdc_acm::{CdcAcmClass, Receiver, Sender, State};
 use embassy_usb::{
     Builder, Config, Handler,
     control::{OutResponse, Recipient, Request, RequestType},
@@ -23,11 +25,14 @@ use embassy_usb::{
 };
 use static_cell::StaticCell;
 
+#[cfg(all(feature = "serial", feature = "net"))]
+compile_error!("the `serial` and `net` features are mutually exclusive");
+
 bind_interrupts!(struct Irqs {
     USBCTRL_IRQ => InterruptHandler<USB>;
 });
 
-type UsbDriver = Driver<'static, USB>;
+pub type UsbDriver = Driver<'static, USB>;
 type UsbDevice = embassy_usb::UsbDevice<'static, UsbDriver>;
 
 struct PicobootResetHandler {
@@ -68,12 +73,12 @@ impl Handler for PicobootResetHandler {
     }
 }
 
-#[cfg(feature = "telemetry")]
+#[cfg(feature = "serial")]
 async fn usb_log_task(class: CdcAcmClass<'static, UsbDriver>) {
     embassy_usb_logger::with_class!(1024, log::LevelFilter::Info, class).await
 }
 
-#[cfg(feature = "telemetry")]
+#[cfg(feature = "serial")]
 async fn usb_telemetry_task(mut sender: Sender<'static, UsbDriver>) {
     use embassy_futures::select::{Either, select};
 
@@ -94,7 +99,7 @@ async fn usb_telemetry_task(mut sender: Sender<'static, UsbDriver>) {
     }
 }
 
-#[cfg(feature = "telemetry")]
+#[cfg(feature = "serial")]
 async fn usb_read_task(mut receiver: Receiver<'static, UsbDriver>) {
     let mut buf = [0; 64];
     loop {
@@ -113,7 +118,11 @@ async fn usb_run_task(mut dev: UsbDevice) {
 }
 
 #[embassy_executor::task]
-pub async fn usb_setup(p: embassy_rp::Peri<'static, embassy_rp::peripherals::USB>) {
+#[cfg_attr(not(feature = "net"), allow(unused_variables))]
+pub async fn usb_setup(
+    p: embassy_rp::Peri<'static, embassy_rp::peripherals::USB>,
+    spawner: embassy_executor::Spawner,
+) {
     let driver = Driver::new(p, Irqs);
     let mut config = Config::new(USB_VID, USB_PID);
     config.manufacturer = Some("Embassy");
@@ -123,33 +132,36 @@ pub async fn usb_setup(p: embassy_rp::Peri<'static, embassy_rp::peripherals::USB
     config.max_packet_size_0 = 64;
 
     let mut builder = {
-        static CONFIG_DESCRIPTOR: StaticCell<[u8; 256]> = StaticCell::new();
+        static CONFIG_DESCRIPTOR: StaticCell<[u8; 512]> = StaticCell::new();
         static BOS_DESCRIPTOR: StaticCell<[u8; 256]> = StaticCell::new();
-        static CONTROL_BUF: StaticCell<[u8; 64]> = StaticCell::new();
+        static CONTROL_BUF: StaticCell<[u8; 128]> = StaticCell::new();
 
         Builder::new(
             driver,
             config,
-            CONFIG_DESCRIPTOR.init([0; 256]),
+            CONFIG_DESCRIPTOR.init([0; 512]),
             BOS_DESCRIPTOR.init([0; 256]),
             &mut [],
-            CONTROL_BUF.init([0; 64]),
+            CONTROL_BUF.init([0; 128]),
         )
     };
 
-    #[cfg(feature = "telemetry")]
+    #[cfg(feature = "serial")]
     let logger_class = {
         static STATE: StaticCell<State> = StaticCell::new();
         let state = STATE.init(State::new());
         CdcAcmClass::new(&mut builder, state, 64)
     };
 
-    #[cfg(feature = "telemetry")]
+    #[cfg(feature = "serial")]
     let app_class = {
         static STATE: StaticCell<State> = StaticCell::new();
         let state = STATE.init(State::new());
         CdcAcmClass::new(&mut builder, state, 64)
     };
+
+    #[cfg(feature = "net")]
+    let (ncm_runner, net_device) = usb_net::add_ncm(&mut builder);
 
     {
         static RESET_HANDLER: StaticCell<PicobootResetHandler> = StaticCell::new();
@@ -159,14 +171,16 @@ pub async fn usb_setup(p: embassy_rp::Peri<'static, embassy_rp::peripherals::USB
 
     let usb = builder.build();
 
-    #[cfg(feature = "telemetry")]
+    #[cfg(feature = "net")]
+    usb_net::init(spawner, ncm_runner, net_device);
+
+    #[cfg(feature = "serial")]
     {
         let (app_sender, app_receiver) = app_class.split();
-
         let app_task = join(usb_read_task(app_receiver), usb_telemetry_task(app_sender));
         join3(usb_run_task(usb), usb_log_task(logger_class), app_task).await;
     }
-    #[cfg(not(feature = "telemetry"))]
+    #[cfg(not(feature = "serial"))]
     {
         usb_run_task(usb).await;
     }

@@ -1,4 +1,4 @@
-#![cfg(feature = "telemetry")]
+#![cfg(any(feature = "serial", feature = "net"))]
 
 use crate::{
     blackbox, params,
