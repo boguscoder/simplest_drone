@@ -4,8 +4,6 @@ use embassy_time::{Duration, Ticker};
 
 pub static ALT_DATA: Watch<CriticalSectionRawMutex, f32, 1> = Watch::new();
 
-// Sensor ODR is 0.5 Hz; the task polls at BARO_HZ and mostly re-reads the
-// same conversion, so calibration must be paced in real time, not ticks.
 const SETTLE_TICKS: u64 = BARO_HZ * 15;
 const SAMPLE_EVERY_TICKS: u64 = BARO_HZ * 2;
 const CALIB_SAMPLES: u64 = 10;
